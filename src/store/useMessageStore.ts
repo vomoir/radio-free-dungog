@@ -7,13 +7,17 @@ import {
   addDoc, 
   deleteDoc, 
   doc, 
+  updateDoc,
+  arrayUnion,
+  arrayRemove,
   serverTimestamp,
   getDocs,
   setDoc
 } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { db, storage } from '../lib/firebase';
 
-export type MessageType = 'general' | 'question' | 'request';
+export type MessageType = 'general' | 'question' | 'request' | 'audio';
 
 export interface Message {
   id: string;
@@ -22,6 +26,9 @@ export interface Message {
   userName: string;
   userPhoto?: string;
   type: MessageType;
+  audioUrl?: string;
+  fileName?: string;
+  likes?: string[];
   createdAt: any;
 }
 
@@ -30,7 +37,9 @@ interface MessageState {
   blockedUsers: string[];
   setMessages: (messages: Message[]) => void;
   sendMessage: (text: string, type: MessageType, user: any) => Promise<void>;
+  sendAudioMessage: (file: File, user: any) => Promise<void>;
   deleteMessage: (messageId: string) => Promise<void>;
+  toggleLike: (messageId: string, userId: string) => Promise<void>;
   blockUser: (userId: string) => Promise<void>;
   fetchBlockedUsers: () => Promise<void>;
   clearAllMessages: () => Promise<void>;
@@ -59,12 +68,59 @@ export const useMessageStore = create<MessageState>((set, get) => ({
       userId: user.uid,
       userName: user.displayName || user.email || 'Anonymous',
       userPhoto: user.photoURL || '',
+      likes: [],
+      createdAt: serverTimestamp(),
+    });
+  },
+
+  sendAudioMessage: async (file, user) => {
+    if (get().blockedUsers.includes(user.uid)) {
+      throw new Error('You are blocked from sending messages.');
+    }
+
+    // 1. Create a reference to the storage location
+    const storageRef = ref(storage, `audio_shares/${user.uid}/${Date.now()}_${file.name}`);
+
+    // 2. Upload the file
+    const snapshot = await uploadBytes(storageRef, file);
+
+    // 3. Get the download URL
+    const audioUrl = await getDownloadURL(snapshot.ref);
+
+    // 4. Add the message to Firestore
+    await addDoc(collection(db, 'messages'), {
+      text: `Shared an audio file: ${file.name}`,
+      type: 'audio',
+      audioUrl,
+      fileName: file.name,
+      userId: user.uid,
+      userName: user.displayName || user.email || 'Anonymous',
+      userPhoto: user.photoURL || '',
+      likes: [],
       createdAt: serverTimestamp(),
     });
   },
 
   deleteMessage: async (messageId) => {
     await deleteDoc(doc(db, 'messages', messageId));
+  },
+
+  toggleLike: async (messageId, userId) => {
+    const message = get().messages.find(m => m.id === messageId);
+    if (!message) return;
+
+    const likes = message.likes || [];
+    const isLiked = likes.includes(userId);
+    const messageRef = doc(db, 'messages', messageId);
+
+    try {
+      await updateDoc(messageRef, {
+        likes: isLiked ? arrayRemove(userId) : arrayUnion(userId)
+      });
+    } catch (error: any) {
+      console.error('Failed to toggle like:', error);
+      throw error;
+    }
   },
 
   clearAllMessages: async () => {

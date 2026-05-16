@@ -9,7 +9,8 @@ import { auth, googleProvider } from './lib/firebase';
 import { useAuthStore } from './store/useAuthStore';
 import { useMessageStore, initMessageListener } from './store/useMessageStore';
 import type { MessageType } from './store/useMessageStore';
-import { LogOut, Send, Music, HelpCircle, MessageSquare, Trash2, ShieldOff, Radio, Eye, EyeOff } from 'lucide-react';
+import { LogOut, Send, Music, HelpCircle, MessageSquare, Trash2, ShieldOff, Radio, Eye, EyeOff, Paperclip, FileAudio, Loader2, Heart } from 'lucide-react';
+import pkg from '../package.json';
 import './App.css';
 
 const App: React.FC = () => {
@@ -17,7 +18,9 @@ const App: React.FC = () => {
   const { 
     messages, 
     sendMessage, 
+    sendAudioMessage,
     deleteMessage, 
+    toggleLike,
     blockUser, 
     fetchBlockedUsers,
     blockedUsers,
@@ -31,7 +34,9 @@ const App: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isSignUp, setIsSignUp] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const isInitialLoad = useRef(true);
 
   // Request notification permission
@@ -119,6 +124,33 @@ const App: React.FC = () => {
     }
   };
 
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
+
+    // Check file size (15MB limit)
+    if (file.size > 15 * 1024 * 1024) {
+      alert('File is too large. Please select an audio file under 15MB.');
+      return;
+    }
+
+    // Check if it's an audio file
+    if (!file.type.startsWith('audio/')) {
+      alert('Please select an audio file.');
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      await sendAudioMessage(file, user);
+    } catch (error: any) {
+      alert('Upload failed: ' + error.message);
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
   if (loading) {
     return <div className="login-container">Loading...</div>;
   }
@@ -189,6 +221,10 @@ const App: React.FC = () => {
         </button>
         
         {authError && <p style={{ color: 'var(--danger)', marginTop: '1rem', fontSize: '0.8rem' }}>{authError}</p>}
+        
+        <div style={{ position: 'absolute', bottom: '1rem', opacity: 0.5, fontSize: '0.7rem' }}>
+          v{pkg.version}
+        </div>
       </div>
     );
   }
@@ -244,24 +280,47 @@ const App: React.FC = () => {
                   {msg.type === 'question' && <HelpCircle size={10} />}
                   {msg.type === 'request' && <Music size={10} />}
                   {msg.type === 'general' && <MessageSquare size={10} />}
+                  {msg.type === 'audio' && <FileAudio size={10} />}
                   {` ${msg.type}`}
                 </span>
                 {!isOwn && <span className="message-sender">{msg.userName}</span>}
-                <div>{msg.text}</div>
                 
-                {isAdmin && !isOwn && (
-                  <div className="admin-actions">
-                    <span className="admin-action-btn" onClick={() => deleteMessage(msg.id)}>
-                      <Trash2 size={12} /> Delete
-                    </span>
-                    {!isBlocked && (
-                      <span className="admin-action-btn" onClick={() => blockUser(msg.userId)}>
-                        <ShieldOff size={12} /> Block User
-                      </span>
-                    )}
-                    {isBlocked && <span style={{ color: 'var(--danger)' }}>(Blocked)</span>}
+                {msg.type === 'audio' && msg.audioUrl ? (
+                  <div className="audio-player-container">
+                    <p style={{ fontSize: '0.8rem', marginBottom: '0.5rem', opacity: 0.8 }}>
+                      {msg.fileName || 'Audio file'}
+                    </p>
+                    <audio controls src={msg.audioUrl} style={{ width: '100%', height: '32px' }}>
+                      Your browser does not support the audio element.
+                    </audio>
                   </div>
+                ) : (
+                  <div>{msg.text}</div>
                 )}
+                
+                <div className="message-footer">
+                  <button 
+                    className={`like-btn ${msg.likes?.includes(user.uid) ? 'active' : ''}`}
+                    onClick={() => toggleLike(msg.id, user.uid)}
+                  >
+                    <Heart size={14} fill={msg.likes?.includes(user.uid) ? "currentColor" : "none"} />
+                    {msg.likes && msg.likes.length > 0 && <span>{msg.likes.length}</span>}
+                  </button>
+
+                  {isAdmin && !isOwn && (
+                    <div className="admin-actions">
+                      <span className="admin-action-btn" onClick={() => deleteMessage(msg.id)}>
+                        <Trash2 size={12} />
+                      </span>
+                      {!isBlocked && (
+                        <span className="admin-action-btn" onClick={() => blockUser(msg.userId)}>
+                          <ShieldOff size={12} />
+                        </span>
+                      )}
+                      {isBlocked && <span style={{ color: 'var(--danger)', fontSize: '0.6rem' }}>Blocked</span>}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           );
@@ -282,6 +341,22 @@ const App: React.FC = () => {
           ))}
         </div>
         <form onSubmit={handleSendMessage} style={{ display: 'flex', gap: '0.5rem' }}>
+          <button 
+            type="button" 
+            className="btn btn-outline" 
+            style={{ width: 'auto', marginBottom: 0, padding: '0 0.75rem' }}
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isUploading}
+          >
+            {isUploading ? <Loader2 size={20} className="animate-spin" /> : <Paperclip size={20} />}
+          </button>
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileUpload}
+            accept="audio/*"
+            style={{ display: 'none' }}
+          />
           <input
             type="text"
             className="btn btn-outline"

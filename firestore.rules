@@ -9,6 +9,10 @@ service cloud.firestore {
 	  allow create: if request.auth != null
 					&& !exists(/databases/$(database)/documents/blocked_users/$(request.auth.uid));
 
+    // Allow update for likes
+    allow update: if request.auth != null
+                  && !exists(/databases/$(database)/documents/blocked_users/$(request.auth.uid));
+
 	  // ONLY allow deletion if the user is the admin (Update this email to YOURS)
 	  allow delete: if request.auth != null && request.auth.token.email == 'vomoir@gmail.com';
 	}
