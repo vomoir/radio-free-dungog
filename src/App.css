@@ -193,7 +193,6 @@ header {
 .admin-actions {
   display: flex;
   gap: 0.5rem;
-  margin-top: 0.25rem;
   font-size: 0.7rem;
 }
 
@@ -201,10 +200,63 @@ header {
   color: var(--text-muted);
   cursor: pointer;
   text-decoration: underline;
+  display: flex;
+  align-items: center;
 }
 
 .admin-action-btn:hover {
   color: var(--danger);
+}
+
+.message-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 0.5rem;
+  gap: 1rem;
+}
+
+.like-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.75rem;
+  padding: 0;
+  transition: all 0.2s;
+}
+
+.like-btn.active {
+  color: var(--danger);
+}
+
+.message.own .like-btn {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.message.own .like-btn.active {
+  color: white;
+}
+
+.audio-player-container {
+  margin-top: 0.5rem;
+  min-width: 200px;
+}
+
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 input.btn-outline {
