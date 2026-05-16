@@ -9,7 +9,7 @@ import { auth, googleProvider } from './lib/firebase';
 import { useAuthStore } from './store/useAuthStore';
 import { useMessageStore, initMessageListener } from './store/useMessageStore';
 import type { MessageType } from './store/useMessageStore';
-import { LogOut, Send, Music, HelpCircle, MessageSquare, Trash2, ShieldOff, Radio, Eye, EyeOff, Paperclip, FileAudio, Loader2, Heart } from 'lucide-react';
+import { LogOut, Send, Music, HelpCircle, MessageSquare, Trash2, ShieldOff, Radio, Eye, EyeOff, Heart } from 'lucide-react';
 import pkg from '../package.json';
 import './App.css';
 
@@ -18,7 +18,6 @@ const App: React.FC = () => {
   const { 
     messages, 
     sendMessage, 
-    sendAudioMessage,
     deleteMessage, 
     toggleLike,
     blockUser, 
@@ -34,9 +33,7 @@ const App: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isSignUp, setIsSignUp] = useState(false);
   const [authError, setAuthError] = useState('');
-  const [isUploading, setIsUploading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const isInitialLoad = useRef(true);
 
   // Request notification permission
@@ -121,33 +118,6 @@ const App: React.FC = () => {
       setInputText('');
     } catch (error: any) {
       alert(error.message);
-    }
-  };
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !user) return;
-
-    // Check file size (15MB limit)
-    if (file.size > 15 * 1024 * 1024) {
-      alert('File is too large. Please select an audio file under 15MB.');
-      return;
-    }
-
-    // Check if it's an audio file
-    if (!file.type.startsWith('audio/')) {
-      alert('Please select an audio file.');
-      return;
-    }
-
-    setIsUploading(true);
-    try {
-      await sendAudioMessage(file, user);
-    } catch (error: any) {
-      alert('Upload failed: ' + error.message);
-    } finally {
-      setIsUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -280,23 +250,11 @@ const App: React.FC = () => {
                   {msg.type === 'question' && <HelpCircle size={10} />}
                   {msg.type === 'request' && <Music size={10} />}
                   {msg.type === 'general' && <MessageSquare size={10} />}
-                  {msg.type === 'audio' && <FileAudio size={10} />}
                   {` ${msg.type}`}
                 </span>
                 {!isOwn && <span className="message-sender">{msg.userName}</span>}
                 
-                {msg.type === 'audio' && msg.audioUrl ? (
-                  <div className="audio-player-container">
-                    <p style={{ fontSize: '0.8rem', marginBottom: '0.5rem', opacity: 0.8 }}>
-                      {msg.fileName || 'Audio file'}
-                    </p>
-                    <audio controls src={msg.audioUrl} style={{ width: '100%', height: '32px' }}>
-                      Your browser does not support the audio element.
-                    </audio>
-                  </div>
-                ) : (
-                  <div>{msg.text}</div>
-                )}
+                <div>{msg.text}</div>
                 
                 <div className="message-footer">
                   <button 
@@ -341,22 +299,6 @@ const App: React.FC = () => {
           ))}
         </div>
         <form onSubmit={handleSendMessage} style={{ display: 'flex', gap: '0.5rem' }}>
-          <button 
-            type="button" 
-            className="btn btn-outline" 
-            style={{ width: 'auto', marginBottom: 0, padding: '0 0.75rem' }}
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isUploading}
-          >
-            {isUploading ? <Loader2 size={20} className="animate-spin" /> : <Paperclip size={20} />}
-          </button>
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleFileUpload}
-            accept="audio/*"
-            style={{ display: 'none' }}
-          />
           <input
             type="text"
             className="btn btn-outline"
